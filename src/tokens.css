@@ -1,0 +1,179 @@
+@font-face {
+  font-family: "Inter:Regular";
+  src: url("/fonts/inter.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Inter:Medium";
+  src: url("/fonts/inter.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Inter:Semi Bold";
+  src: url("/fonts/inter.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Source Serif 4:SemiBold";
+  src: url("/fonts/source-serif-4.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "JetBrains Mono:Regular";
+  src: url("/fonts/jetbrains-mono.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/jetbrains-mono.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --font-body: "Inter:Regular", sans-serif;
+  --font-medium: "Inter:Medium", sans-serif;
+  --font-strong: "Inter:Semi Bold", sans-serif;
+  --font-display: "Source Serif 4:SemiBold", serif;
+  --font-mono: "JetBrains Mono:Regular", monospace;
+  --font-mark: "JetBrains Mono", monospace;
+  --type-display: 600 51.2px / 61.44px;
+  --type-page: 600 32px / 38.4px;
+  --type-section: 600 22px / 28.6px;
+  --type-status-heading: 400 20px / 26px;
+  --type-card: 600 16px / 22.4px;
+  --type-brand: 600 14px / 21px;
+  --type-body: 400 14px / 21px;
+  --type-button: 400 14px / 18px;
+  --type-label: 500 12px / 18px;
+  --type-caption: 400 12px / 16px;
+  --type-key: 400 13px / 20.02px;
+  --type-mark: 600 12px / 16px;
+  --type-mark-small: 600 10px / 14px;
+  --tracking-display: -0.768px;
+  --tracking-eyebrow: 0.6px;
+  --tracking-caption: 0.32px;
+  --tracking-control: 0.16px;
+
+  --space-01: 2px;
+  --space-02: 4px;
+  --space-03: 8px;
+  --space-04: 12px;
+  --space-05: 16px;
+  --space-06: 24px;
+  --space-07: 32px;
+  --space-08: 48px;
+  --space-09: 64px;
+  --line: 1px;
+  --line-emphasis: 2px;
+  --line-notice: 3px;
+  --radius-square: 0px;
+  --radius-control: 4px;
+  --radius-tag: 16px;
+  --radius-round: 50%;
+  --radius-toggle: 12px;
+  --size-icon: 16px;
+  --size-notice-icon: 20px;
+  --size-small-mark: 28px;
+  --size-tag: 24px;
+  --size-button-small: 32px;
+  --size-input: 40px;
+  --size-button: 48px;
+  --size-tile: 64px;
+  --size-toggle-thumb: 18px;
+  --size-toggle-inset: 3px;
+  --size-toggle-travel: 24px;
+  --size-toggle-label: 22px;
+  --size-browser-width: 1440px;
+  --size-toolbar: 56px;
+  --size-tab-minimum: 650px;
+  --size-onboarding: 560px;
+  --size-popup-width: 400px;
+  --size-popup-height: 600px;
+  --size-address: 560px;
+  --size-gallery-minimum: 1240px;
+  --space-prototype-chrome: 100px;
+  --motion-productive: 150ms ease;
+  --motion-selection: 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --motion-toggle: 280ms cubic-bezier(0.22, 0.85, 0.35, 1.12);
+  --motion-spinner: 720ms linear infinite;
+}
+
+:root,
+[data-theme="light"],
+[data-theme="system"] {
+  color-scheme: light;
+  --neutral-icon-filter: none;
+  --on-color-icon-filter: none;
+}
+
+:root,
+[data-theme] {
+  --background: light-dark(#f8f7f4, #141920);
+  --host-background: light-dark(#e4e2dd, #0e1116);
+  --layer-01: light-dark(#ffffff, #1c222b);
+  --layer-02: light-dark(#f8f7f4, #0e1116);
+  --border-subtle: light-dark(#e4e2dd, #2d3642);
+  --border-strong: light-dark(#52606d, #3a4554);
+  --text-primary: light-dark(#1f2933, #f3f4f6);
+  --text-secondary: light-dark(#52606d, #9ca3af);
+  --text-on-color: #ffffff;
+  --brand: #1e3a5f;
+  --interactive: light-dark(#1e3a5f, #6ee7b7);
+  --interactive-hover: light-dark(#2e6f5e, #6ee7b7);
+  --interactive-ink: light-dark(#ffffff, #0e1116);
+  --focus: #c97a2b;
+  --success: light-dark(#2e6f5e, #6ee7b7);
+  --warning: #c97a2b;
+  --error: light-dark(#b83227, #d9483b);
+  --field-border: light-dark(#8d8d8d, #9ca3af);
+  --field-error: light-dark(#da1e28, #d9483b);
+  --field-hover: light-dark(#e4e2dd, #2d3642);
+  --disabled-fill: light-dark(#e4e2dd, #2d3642);
+  --content-switch-selected: light-dark(#161616, #f3f4f6);
+  --content-switch-ink: light-dark(#ffffff, #0e1116);
+  --toggle-on: light-dark(#2e6f5e, #6ee7b7);
+  --toggle-thumb: light-dark(#ffffff, #0e1116);
+  --tag-fill: #dde1e6;
+  --tag-ink: #121619;
+  --key-fill: #e0e0e0;
+  --key-edge: light-dark(#e4e2dd, #c6c6c6);
+  --key-ink: #161616;
+  --notice-success-fill: #defbe6;
+  --notice-success-border: #24a148;
+  --notice-error-fill: #fff1f1;
+  --notice-error-border: #da1e28;
+  --notice-ink: #161616;
+  --progress-accent: var(--interactive);
+  --shadow-popup: 0 var(--space-04) var(--space-05) light-dark(#1f29332e, #00000066);
+}
+
+@media (prefers-color-scheme: dark) {
+  [data-theme="system"] {
+    color-scheme: dark;
+    --neutral-icon-filter: grayscale(1) brightness(0) invert(1);
+    --on-color-icon-filter: brightness(0);
+  }
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --neutral-icon-filter: grayscale(1) brightness(0) invert(1);
+  --on-color-icon-filter: brightness(0);
+}

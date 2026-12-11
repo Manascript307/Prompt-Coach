@@ -1,0 +1,10 @@
+{
+  "description": "Helps beginners write better AI chatbot prompts with personalized suggestions, guided setup, and customizable coaching settings across popular chat sites.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
