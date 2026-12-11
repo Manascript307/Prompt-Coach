@@ -1,0 +1,11 @@
+# Prompt Coach: rules for the AI coding tool
+- This is a free, open source Chrome extension (Manifest V3) that coaches beginners to write better prompts for AI chatbots.
+- Stack: Vite, React, TypeScript, starting from code exported from Figma Make.
+- Screens live in src/screens. Design tokens live in one file. Do not change the visual design unless I ask.
+- All saved data goes through src/lib/storage.ts, which uses chrome.storage.local.
+- The Gemini API key is stored only in chrome.storage.local and is read only by the background service worker. Never send it to a content script and never log it.
+- No remote scripts, no remote fonts, no analytics, no tracking. Do not log users' prompts.
+- Ask for the minimum Chrome permissions.
+- Onboarding and settings open in a browser tab (options page). The popup shows Home only.
+- Use plain, readable code with short comments in simple English. Keep files small.
+- After every change, tell me which files changed and how to test it.
