@@ -3,10 +3,12 @@ import {
   getStorage,
   getTodayDate,
   setStorage,
+  type HintAmount,
   type Level,
   type Mode,
 } from "../lib/storage";
 
+// Keep this model constant aligned with Google's current Gemini API docs.
 export const GEMINI_MODEL = "gemini-3.5-flash-lite";
 const GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta";
 const RETRY_DELAY_MS = 1000;
@@ -35,6 +37,7 @@ export type AnalyzePromptInput = {
   draft: string;
   level: Level | null;
   mode: Mode;
+  hintAmount?: HintAmount;
   site?: string;
 };
 
@@ -137,7 +140,18 @@ function isWrongKeyStatus(status: number): boolean {
   return status === 400 || status === 401 || status === 403;
 }
 
-function buildSystemPrompt(mode: Mode, level: Level | null): string {
+function getMaxHints(level: Level | null, hintAmount: HintAmount = "balanced"): number {
+  const levelMax = level === "confident" ? 1 : level === "getting-there" ? 2 : 3;
+  if (hintAmount === "concise") return Math.min(levelMax, 1);
+  if (hintAmount === "detailed") return 3;
+  return levelMax;
+}
+
+function buildSystemPrompt(
+  mode: Mode,
+  level: Level | null,
+  hintAmount: HintAmount = "balanced",
+): string {
   const promptMode = mode === "rewrite" ? "do_it_for_me" : "coach";
   const promptLevel =
     level === "getting-there" ? "getting_there" : level === "confident" ? "confident" : "new";
@@ -147,6 +161,7 @@ function buildSystemPrompt(mode: Mode, level: Level | null): string {
     "Inspect the user's draft prompt so the downstream AI has nothing left to assume.",
     `Mode: ${promptMode}`,
     `User level: ${promptLevel}`,
+    `Hint amount preference: ${hintAmount} (concise: at most 1 brief hint; balanced: normal limit for user level; detailed: up to 3 specific hints).`,
     "- new: up to 3 hints, each with a short example",
     "- getting_there: up to 2 hints, no examples",
     "- confident: at most 1 hint only if something critical is missing; otherwise []",
@@ -198,7 +213,11 @@ function validateNullableString(value: unknown): string | null | undefined {
   return undefined;
 }
 
-function validateAnalysisJson(rawText: string, level: Level | null): PromptAnalysis | null {
+function validateAnalysisJson(
+  rawText: string,
+  level: Level | null,
+  hintAmount: HintAmount = "balanced",
+): PromptAnalysis | null {
   const trimmed = rawText
     .trim()
     .replace(/^```json\s*/i, "")
@@ -235,11 +254,7 @@ function validateAnalysisJson(rawText: string, level: Level | null): PromptAnaly
   const assignedRole = validateNullableString(obj.assigned_role);
   const roleDisclaimer = validateNullableString(obj.role_disclaimer);
   const rolePrompt = validateNullableString(obj.role_prompt);
-  if (
-    assignedRole === undefined ||
-    roleDisclaimer === undefined ||
-    rolePrompt === undefined
-  ) {
+  if (assignedRole === undefined || roleDisclaimer === undefined || rolePrompt === undefined) {
     return null;
   }
 
@@ -247,7 +262,7 @@ function validateAnalysisJson(rawText: string, level: Level | null): PromptAnaly
   const missingDetails = validateStringArray(obj.missing_details ?? []);
   if (!avoidList || !missingDetails) return null;
 
-  const maxHints = level === "confident" ? 1 : level === "getting-there" ? 2 : 3;
+  const maxHints = getMaxHints(level, hintAmount);
   const hints: PromptHint[] = [];
 
   for (const item of obj.hints) {
@@ -337,7 +352,7 @@ export async function analyzePrompt(input: AnalyzePromptInput): Promise<AnalyzeP
         },
         body: JSON.stringify({
           systemInstruction: {
-            parts: [{ text: buildSystemPrompt(input.mode, input.level) }],
+            parts: [{ text: buildSystemPrompt(input.mode, input.level, input.hintAmount) }],
           },
           contents: [
             {
@@ -377,7 +392,7 @@ export async function analyzePrompt(input: AnalyzePromptInput): Promise<AnalyzeP
       return { ok: false, error: "invalidResponse" };
     }
 
-    const analysis = validateAnalysisJson(responseText, input.level);
+    const analysis = validateAnalysisJson(responseText, input.level, input.hintAmount);
     if (!analysis) {
       return { ok: false, error: "invalidResponse" };
     }
