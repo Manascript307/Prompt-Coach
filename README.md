@@ -4,7 +4,8 @@ Prompt Coach is a free, open-source Chrome extension (Manifest V3) that helps be
 
 ## Screenshot / demo
 
-> **Screenshot / GIF placeholder** — add your capture at `docs/preview.gif` (or `docs/screenshot.png`) and replace this block with:
+> <img width="1917" height="897" alt="Screenshot 2026-12-23 022407" src="https://github.com/user-attachments/assets/882e07c2-fc63-4f76-a4cf-a244d2731c4d" />
+
 >
 > ```md
 > ![Prompt Coach helping draft a prompt](docs/preview.png)
