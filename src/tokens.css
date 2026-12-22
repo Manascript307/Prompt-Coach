@@ -46,7 +46,8 @@
   font-display: swap;
 }
 
-:root {
+:root,
+:host {
   --font-body: "Inter:Regular", sans-serif;
   --font-medium: "Inter:Medium", sans-serif;
   --font-strong: "Inter:Semi Bold", sans-serif;
@@ -113,9 +114,38 @@
   --motion-selection: 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
   --motion-toggle: 280ms cubic-bezier(0.22, 0.85, 0.35, 1.12);
   --motion-spinner: 720ms linear infinite;
+
+  /* In-page content widget tokens */
+  --coach-font-sans: "Inter:Regular", "Inter", system-ui, -apple-system, sans-serif;
+  --coach-font-medium: "Inter:Medium", "Inter", system-ui, -apple-system, sans-serif;
+  --coach-font-strong: "Inter:Semi Bold", "Inter", system-ui, -apple-system, sans-serif;
+  --coach-type-title: 600 12px / 16px;
+  --coach-type-body: 400 11px / 16px;
+  --coach-type-control: 600 11px / 14px;
+  --coach-type-chip: 500 11px / 14px;
+  --coach-type-eyebrow: 600 10px / 14px;
+  --coach-radius-sm: 5px;
+  --coach-radius-md: 8px;
+  --coach-radius-pill: 999px;
+  --coach-button-height: 30px;
+  --coach-menu-width: 330px;
+  --coach-card-width: 350px;
+  --coach-status-size: 26px;
+  --coach-close-size: 22px;
+  --coach-toggle-width: 30px;
+  --coach-toggle-height: 17px;
+  --coach-toggle-thumb: 13px;
+  --coach-toggle-travel: 13px;
+  --coach-arrow-size: 11px;
+  --coach-tooltip-arrow: 8px;
+  --coach-motion-toggle: 160ms ease;
+  --coach-motion-pulse: 1.8s ease-out infinite;
 }
 
 :root,
+:host,
+:host([data-theme="light"]),
+:host([data-theme="system"]),
 [data-theme="light"],
 [data-theme="system"] {
   color-scheme: light;
@@ -124,6 +154,7 @@
 }
 
 :root,
+:host,
 [data-theme] {
   --background: light-dark(#f8f7f4, #141920);
   --host-background: light-dark(#e4e2dd, #0e1116);
@@ -162,9 +193,38 @@
   --notice-ink: #161616;
   --progress-accent: var(--interactive);
   --shadow-popup: 0 var(--space-04) var(--space-05) light-dark(#1f29332e, #00000066);
+
+  /* In-page content widget color & shadow tokens */
+  --coach-surface: light-dark(#ffffff, #1c222b);
+  --coach-surface-soft: light-dark(#f1f2f0, #252c37);
+  --coach-ink: light-dark(#172331, #f3f4f6);
+  --coach-ink-muted: light-dark(#66717d, #9ca3af);
+  --coach-muted-icon: light-dark(#899196, #9ca3af);
+  --coach-line: light-dark(#d8dcd9, #2d3642);
+  --coach-line-strong: light-dark(#bbc3c7, #465364);
+  --coach-toggle-off: light-dark(#cbd0d2, #4b5563);
+  --coach-primary: light-dark(#143958, #93c5fd);
+  --coach-primary-soft: light-dark(#eaf3ff, #1b2a3d);
+  --coach-primary-line: light-dark(#aac8e6, #3b5978);
+  --coach-primary-ring: light-dark(rgb(170 200 230 / 32%), rgb(147 197 253 / 24%));
+  --coach-primary-ring-fade: light-dark(rgb(170 200 230 / 18%), rgb(147 197 253 / 10%));
+  --coach-danger: light-dark(#c93d3d, #f87171);
+  --coach-danger-soft: light-dark(#fff0ef, #331c1e);
+  --coach-danger-line: light-dark(#efaaa7, #7f393c);
+  --coach-warning: light-dark(#9a5b14, #fbbf24);
+  --coach-warning-soft: light-dark(#fff7df, #312614);
+  --coach-warning-line: light-dark(#e5bd62, #785a26);
+  --coach-warning-ring: light-dark(rgb(229 189 98 / 24%), rgb(251 191 36 / 20%));
+  --coach-success: light-dark(#16865c, #6ee7b7);
+  --coach-success-soft: light-dark(#e8f8ef, #162e26);
+  --coach-success-line: light-dark(#8dd3aa, #2d6a54);
+  --coach-shadow-menu: 0 10px 28px light-dark(rgb(23 35 49 / 12%), rgb(0 0 0 / 48%));
+  --coach-shadow-card: 0 8px 20px light-dark(rgb(23 35 49 / 11%), rgb(0 0 0 / 44%));
+  --coach-shadow-thumb: 0 1px 2px light-dark(rgb(23 35 49 / 18%), rgb(0 0 0 / 45%));
 }
 
 @media (prefers-color-scheme: dark) {
+  :host([data-theme="system"]),
   [data-theme="system"] {
     color-scheme: dark;
     --neutral-icon-filter: grayscale(1) brightness(0) invert(1);
@@ -172,6 +232,7 @@
   }
 }
 
+:host([data-theme="dark"]),
 [data-theme="dark"] {
   color-scheme: dark;
   --neutral-icon-filter: grayscale(1) brightness(0) invert(1);

@@ -1,8 +1,20 @@
 import { useEffect, useRef, useState } from "react";
-import Onboarding from "./Onboarding";
-import Popup, { type PopupScreen } from "./Popup";
-import { initialState, loadState, saveState, STEP_LABELS, type PatchState } from "./storage";
-import { Brand, Button, Choices, Icon, Mark } from "./ui";
+import Onboarding from "../Onboarding";
+import Popup, { type PopupScreen } from "../Popup";
+import {
+  clearStorage,
+  createInitialState,
+  extractStoragePatch,
+  loadCoachState,
+  setStorage,
+  type CoachState,
+  type PatchState,
+} from "../lib/storage";
+import { getDailyUsage, isLimitReached, type DailyUsage } from "../services/usage";
+import { Brand, Button, Choices, Icon, Mark } from "../ui";
+import Gallery from "./Gallery";
+import InPageDemo from "./InPageDemo";
+import { PROTOTYPE_USAGE, type PageBackground } from "./services";
 
 const pageBackgrounds = [
   { value: "light", label: "Light" },
@@ -16,71 +28,59 @@ const popupPreviews = [
   { value: "limit-reached", label: "Limit reached", hash: "#popup/limit-reached" },
 ] as const satisfies readonly { value: "current" | PopupScreen; label: string; hash: string }[];
 
-function Gallery() {
-  return (
-    <div className="gallery">
-      <header className="gallery-heading">
-        <h1 className="page-title" data-screen-title tabIndex={-1}>
-          Onboarding gallery
-        </h1>
-        <p className="screen-description">All six setup screens in light and dark.</p>
-      </header>
-      <div
-        className="gallery-scroll"
-        role="region"
-        aria-label="Side-by-side theme previews"
-        tabIndex={0}
-      >
-        <div className="gallery-grid">
-          <p className="micro-label">Light</p>
-          <p className="micro-label">Dark</p>
-          {STEP_LABELS.flatMap((label, step) =>
-            pageBackgrounds.map(({ value: theme }) => (
-              <article
-                data-theme={theme}
-                className="gallery-preview"
-                aria-label={`${label} in ${theme} theme`}
-                key={`${step}-${theme}`}
-              >
-                <div inert>
-                  <Onboarding
-                    moveFocus={false}
-                    state={{
-                      ...initialState,
-                      step,
-                      theme,
-                      apiKey: step > 2 ? "AIza-demo" : "",
-                      keyStatus: step > 2 ? "success" : "untested",
-                      level: step > 3 ? "getting-there" : null,
-                    }}
-                    onChange={() => {}}
-                  />
-                </div>
-              </article>
-            )),
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export default function App() {
-  const [state, setState] = useState(loadState);
+  const [state, setState] = useState<CoachState>(createInitialState);
+  const [loaded, setLoaded] = useState(false);
+  const [usage, setUsage] = useState<DailyUsage>(PROTOTYPE_USAGE.normal);
+  const [pageBackground, setPageBackground] = useState<PageBackground>("light");
   const [hash, setHash] = useState(() => window.location.hash);
+
   const popupPreview = popupPreviews.find((preview) => preview.hash === hash);
-  const view = popupPreview ? "popup" : hash === "#gallery" ? "gallery" : "setup";
-  const popupScreen =
+  const view = popupPreview
+    ? "popup"
+    : hash === "#gallery"
+      ? "gallery"
+      : hash === "#in-page"
+        ? "in-page"
+        : "setup";
+  const popupUsage = popupPreview?.value === "limit-reached" ? PROTOTYPE_USAGE.limitReached : usage;
+  const popupScreen: PopupScreen =
     popupPreview && popupPreview.value !== "current"
       ? popupPreview.value
-      : state.onboardingComplete
-        ? "home"
-        : "finish-setup";
+      : !state.onboardingComplete
+        ? "finish-setup"
+        : isLimitReached(popupUsage)
+          ? "limit-reached"
+          : "home";
+
   const main = useRef<HTMLElement>(null);
   const previousView = useRef(view);
-  const update: PatchState = (patch) => setState((current) => ({ ...current, ...patch }));
+  const stateRef = useRef(state);
 
-  useEffect(() => saveState(state), [state]);
+  const update: PatchState = (patch) => {
+    const next = { ...stateRef.current, ...patch };
+    stateRef.current = next;
+    setState(next);
+
+    const storagePatch = extractStoragePatch(patch);
+    if (Object.keys(storagePatch).length > 0) {
+      void setStorage(storagePatch);
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([loadCoachState(), getDailyUsage()]).then(([stored, dailyUsage]) => {
+      if (!active) return;
+      stateRef.current = stored;
+      setState(stored);
+      setUsage(dailyUsage);
+      setLoaded(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     const handleHashChange = () => setHash(window.location.hash);
@@ -102,12 +102,17 @@ export default function App() {
   }
 
   function reset() {
-    setState(initialState);
+    const initial = createInitialState();
+    stateRef.current = initial;
+    setState(initial);
+    void clearStorage();
     if (view !== "setup") window.location.hash = "#setup";
   }
 
+  if (!loaded) return null;
+
   return (
-    <div className="prototype" data-theme={state.pageBackground}>
+    <div className="prototype" data-theme={pageBackground}>
       <div className="prototype-inner">
         <div className="browser-frame">
           <div className="browser-toolbar" aria-label="Mock browser toolbar">
@@ -132,13 +137,16 @@ export default function App() {
               <Mark small />
             </Button>
           </div>
-          <div className="tab-page" data-theme={state.theme}>
+          <div className="tab-page" data-theme={state.settings.theme}>
             {view === "popup" ? (
               <main ref={main} className="popup-stage">
                 <Popup
                   screen={popupScreen}
                   state={state}
+                  usage={popupUsage}
                   onChange={update}
+                  setupHref="#setup"
+                  onOpenSettings={() => (window.location.hash = "#setup")}
                   onClose={() => (window.location.hash = "#setup")}
                 />
               </main>
@@ -149,10 +157,16 @@ export default function App() {
                 </header>
                 <main
                   ref={main}
-                  className={view === "gallery" ? "tab-main tab-main--gallery" : "tab-main"}
+                  className={
+                    view === "gallery" || view === "in-page"
+                      ? "tab-main tab-main--gallery"
+                      : "tab-main"
+                  }
                 >
                   {view === "gallery" ? (
                     <Gallery />
+                  ) : view === "in-page" ? (
+                    <InPageDemo theme={state.settings.theme} />
                   ) : (
                     <Onboarding state={state} onChange={update} />
                   )}
@@ -180,11 +194,19 @@ export default function App() {
               compact
               label="Page background"
               options={pageBackgrounds}
-              value={state.pageBackground}
-              onChange={(pageBackground) => update({ pageBackground })}
+              value={pageBackground}
+              onChange={setPageBackground}
             />
             <Button variant="ghost" size="compact" onClick={reset}>
               Reset to new user
+            </Button>
+            <Button
+              variant="tertiary"
+              size="compact"
+              aria-pressed={view === "in-page"}
+              onClick={() => (window.location.hash = view === "in-page" ? "#setup" : "#in-page")}
+            >
+              In-page
             </Button>
             <Button
               variant="tertiary"

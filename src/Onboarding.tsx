@@ -5,7 +5,7 @@ import MeetTheIcon from "./screens/MeetTheIcon";
 import Preferences from "./screens/Preferences";
 import SelfRating from "./screens/SelfRating";
 import Welcome from "./screens/Welcome";
-import { STEP_LABELS, type CoachState, type PatchState } from "./storage";
+import { STEP_LABELS, type CoachState, type PatchState } from "./lib/storage";
 import { Button, ProgressIndicator } from "./ui";
 
 export default function Onboarding({
@@ -17,27 +17,29 @@ export default function Onboarding({
   onChange: PatchState;
   moveFocus?: boolean;
 }) {
-  const { onboardingComplete, step, keyStatus, level } = state;
+  const { onboardingComplete, onboardingStep, keyStatus, level } = state;
   const page = useRef<HTMLDivElement>(null);
-  const previous = useRef({ step, onboardingComplete });
-  const nextDisabled = (step === 2 && keyStatus !== "success") || (step === 3 && level === null);
+  const previous = useRef({ onboardingStep, onboardingComplete });
+  const nextDisabled =
+    (onboardingStep === 2 && keyStatus !== "success") || (onboardingStep === 3 && level === null);
   const last = STEP_LABELS.length - 1;
-  const activeStep = onboardingComplete ? last : step;
+  const activeStep = onboardingComplete ? last : onboardingStep;
 
   useEffect(() => {
     if (
       moveFocus &&
-      (previous.current.step !== step || previous.current.onboardingComplete !== onboardingComplete)
+      (previous.current.onboardingStep !== onboardingStep ||
+        previous.current.onboardingComplete !== onboardingComplete)
     ) {
       page.current?.querySelector<HTMLElement>("[data-screen-title]")?.focus();
     }
-    previous.current = { step, onboardingComplete };
-  }, [step, onboardingComplete, moveFocus]);
+    previous.current = { onboardingStep, onboardingComplete };
+  }, [onboardingStep, onboardingComplete, moveFocus]);
 
   function next() {
     if (nextDisabled) return;
-    if (step === last) onChange({ onboardingComplete: true });
-    else onChange({ step: step + 1 });
+    if (onboardingStep === last) onChange({ onboardingComplete: true });
+    else onChange({ onboardingStep: onboardingStep + 1 });
   }
 
   return (
@@ -54,22 +56,28 @@ export default function Onboarding({
         />
       )}
       {activeStep === 3 && <SelfRating level={level} onChange={(level) => onChange({ level })} />}
-      {activeStep === 4 && <Preferences state={state} onChange={onChange} />}
+      {activeStep === 4 && (
+        <Preferences settings={state.settings} onChange={(settings) => onChange({ settings })} />
+      )}
       {activeStep === last && <AllSet complete={onboardingComplete} />}
       {!onboardingComplete && (
         <div className="onboarding-actions">
-          {step > 0 && (
-            <Button variant="ghost" icon="back" onClick={() => onChange({ step: step - 1 })}>
+          {onboardingStep > 0 && (
+            <Button
+              variant="ghost"
+              icon="back"
+              onClick={() => onChange({ onboardingStep: onboardingStep - 1 })}
+            >
               Back
             </Button>
           )}
           <Button
             className="onboarding-next"
-            icon={step === last ? undefined : "forward"}
+            icon={onboardingStep === last ? undefined : "forward"}
             disabled={nextDisabled}
             onClick={next}
           >
-            {step === 0 ? "Get started" : step === last ? "Finish" : "Next"}
+            {onboardingStep === 0 ? "Get started" : onboardingStep === last ? "Finish" : "Next"}
           </Button>
         </div>
       )}

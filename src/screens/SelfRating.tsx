@@ -1,4 +1,4 @@
-import { LEVELS, type Level } from "../storage";
+import { LEVELS, type Level } from "../lib/storage";
 import { Choices, ScreenHeading } from "../ui";
 
 export default function SelfRating({

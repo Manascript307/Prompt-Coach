@@ -17,6 +17,21 @@ export default defineConfig(({ mode }) => {
     build: {
       sourcemap: emitSourcemaps ? 'inline' : false,
       minify: !emitSourcemaps,
+      rollupOptions: {
+        input: {
+          main: path.resolve(__dirname, 'index.html'),
+          options: path.resolve(__dirname, 'options.html'),
+          popup: path.resolve(__dirname, 'popup.html'),
+          background: path.resolve(__dirname, 'src/background/index.ts'),
+          content: path.resolve(__dirname, 'src/content/index.ts'),
+        },
+        output: {
+          entryFileNames: (chunkInfo) =>
+            chunkInfo.name === 'background' || chunkInfo.name === 'content'
+              ? '[name].js'
+              : 'assets/[name]-[hash].js',
+        },
+      },
     },
     plugins: [
 react(),

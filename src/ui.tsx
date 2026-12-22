@@ -5,9 +5,10 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { STEP_LABELS } from "./storage";
+import { STEP_LABELS } from "./lib/storage";
 
 const assetPathPrefix = `${import.meta.env.BASE_URL}assets`;
+const iconPathPrefix = `${import.meta.env.BASE_URL}icons`;
 
 const icons = {
   lock: "locked.svg",
@@ -39,7 +40,7 @@ export function Icon({ name, className = "" }: { name: IconName; className?: str
 export function Mark({ small = false }: { small?: boolean }) {
   return (
     <span className={`mark${small ? " mark--small" : ""}`} aria-hidden="true">
-      PC
+      <img alt="" className="mark-image" src={`${iconPathPrefix}/icon-128.png`} />
     </span>
   );
 }

@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { simulatedKeyStatus, type KeyStatus } from "../storage";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import type { KeyStatus } from "../lib/storage";
+import { getKeyTestCopy, testGeminiKey } from "../services/keyTest";
 import { Button, Icon, LoadingIndicator, Notice, ScreenHeading, TextLink } from "../ui";
 
 const instructions = ["Open Google AI Studio", "Create a free key", "Paste it here"];
@@ -18,20 +19,41 @@ export default function GeminiKey({
   const id = useId();
   const [visible, setVisible] = useState(false);
   const [testing, setTesting] = useState(false);
-  const timer = useRef<number | undefined>(undefined);
+  const [errorDetail, setErrorDetail] = useState<ReactNode | null>(null);
+  const requestId = useRef(0);
   const shownStatus = testing ? "testing" : status;
+  const { untestedHelp, defaultErrorDetail } = getKeyTestCopy();
 
-  useEffect(() => () => window.clearTimeout(timer.current), []);
+  useEffect(
+    () => () => {
+      requestId.current += 1;
+    },
+    [],
+  );
 
-  function testKey(event: FormEvent<HTMLFormElement>) {
+  async function testKey(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!value.trim() || testing) return;
+
+    const currentRequest = ++requestId.current;
+    setErrorDetail(null);
     onTest("untested");
     setTesting(true);
-    timer.current = window.setTimeout(() => {
-      onTest(simulatedKeyStatus(value));
-      setTesting(false);
-    }, 1500);
+
+    try {
+      const result = await testGeminiKey(value);
+      if (requestId.current !== currentRequest) return;
+      setErrorDetail(result.errorDetail ?? null);
+      onTest(result.status);
+    } catch {
+      if (requestId.current !== currentRequest) return;
+      setErrorDetail(null);
+      onTest("error");
+    } finally {
+      if (requestId.current === currentRequest) {
+        setTesting(false);
+      }
+    }
   }
 
   return (
@@ -71,7 +93,10 @@ export default function GeminiKey({
               spellCheck={false}
               aria-invalid={shownStatus === "error"}
               aria-describedby={shownStatus === "untested" ? `${id}-help` : `${id}-status`}
-              onChange={(event) => onValueChange(event.target.value)}
+              onChange={(event) => {
+                setErrorDetail(null);
+                onValueChange(event.target.value);
+              }}
             />
             <Button
               variant="ghost"
@@ -99,12 +124,12 @@ export default function GeminiKey({
           )}
           {shownStatus === "error" && (
             <Notice variant="error" title="Couldn’t connect.">
-              Make sure the key starts with <code>AIza</code> and try again.
+              {errorDetail ?? defaultErrorDetail}
             </Notice>
           )}
           {shownStatus === "untested" && (
             <p className="field-help" id={`${id}-help`}>
-              This is a simulated test. Try a sample key like <code>AIza-demo</code>.
+              {untestedHelp}
             </p>
           )}
         </div>

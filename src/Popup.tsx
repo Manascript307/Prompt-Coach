@@ -1,19 +1,34 @@
-import { MODES, STEP_LABELS, type CoachState, type PatchState } from "./storage";
+import { MODES, STEP_LABELS, type CoachState, type PatchState } from "./lib/storage";
+import type { DailyUsage } from "./services/usage";
 import { Brand, Button, Choices, Icon, KeyCaps, ScreenHeading, Toggle } from "./ui";
 
 export type PopupScreen = "home" | "finish-setup" | "limit-reached";
 
 const GEMINI_URL = "https://gemini.google.com/";
-const DAILY_SUGGESTIONS = 10;
 
-function Home({ state, onChange }: { state: CoachState; onChange: PatchState }) {
+function Home({
+  state,
+  usage,
+  onChange,
+}: {
+  state: CoachState;
+  usage: DailyUsage;
+  onChange: PatchState;
+}) {
+  const remaining = Math.max(0, usage.limit - usage.used);
+
   return (
     <>
       <div className="popup-intro">
-        <p className="popup-status">
-          <span className="popup-status-dot" aria-hidden="true" />
-          Ready to coach
-        </p>
+        <div className="popup-status-row">
+          <p className="popup-status">
+            <span className="popup-status-dot" aria-hidden="true" />
+            Ready to coach
+          </p>
+          <span className="progress-caption">
+            {remaining} of {usage.limit} left today
+          </span>
+        </div>
         <ScreenHeading title="Ready when you are">
           Start writing in an AI chat, then click the Prompt Coach icon beside the send button.
         </ScreenHeading>
@@ -23,8 +38,8 @@ function Home({ state, onChange }: { state: CoachState; onChange: PatchState }) 
           <Toggle
             label="Auto suggest"
             description="Get hints when you pause typing."
-            checked={state.autoSuggest}
-            onChange={(autoSuggest) => onChange({ autoSuggest })}
+            checked={state.settings.autoSuggest}
+            onChange={(autoSuggest) => onChange({ settings: { ...state.settings, autoSuggest } })}
           />
         </div>
         <div className="preference-group">
@@ -32,8 +47,8 @@ function Home({ state, onChange }: { state: CoachState; onChange: PatchState }) 
             label="Coaching mode"
             description="Choose a rewrite or one hint at a time."
             options={MODES}
-            value={state.mode}
-            onChange={(mode) => onChange({ mode })}
+            value={state.settings.mode}
+            onChange={(mode) => onChange({ settings: { ...state.settings, mode } })}
           />
         </div>
       </div>
@@ -75,7 +90,7 @@ function FinishSetup({ step }: { step: number }) {
   );
 }
 
-function LimitReached() {
+function LimitReached({ usage }: { usage: DailyUsage }) {
   return (
     <>
       <div className="popup-intro popup-intro--limit">
@@ -84,15 +99,15 @@ function LimitReached() {
         </span>
         <p className="micro-label popup-eyebrow">Daily free limit reached</p>
         <ScreenHeading title="That’s today’s coaching complete">
-          Your {DAILY_SUGGESTIONS} free suggestions reset tomorrow. You can keep writing—Prompt
-          Coach will stay out of the way.
+          Your {usage.limit} free suggestions reset tomorrow. You can keep writing—Prompt Coach will
+          stay out of the way.
         </ScreenHeading>
       </div>
       <div className="popup-summary">
         <div className="popup-summary-row">
           <strong>Daily suggestions</strong>
           <span className="progress-caption">
-            {DAILY_SUGGESTIONS} / {DAILY_SUGGESTIONS} used
+            {usage.used} / {usage.limit} used
           </span>
         </div>
         <div className="popup-limit-track" aria-hidden="true" />
@@ -104,15 +119,23 @@ function LimitReached() {
 export default function Popup({
   screen,
   state,
+  usage,
   onChange,
   onClose,
+  onOpenSetup,
+  onOpenSettings,
+  setupHref,
 }: {
   screen: PopupScreen;
   state: CoachState;
+  usage: DailyUsage;
   onChange: PatchState;
   onClose: () => void;
+  onOpenSetup?: () => void;
+  onOpenSettings?: () => void;
+  setupHref?: string;
 }) {
-  const step = state.onboardingComplete ? 0 : state.step;
+  const step = state.onboardingComplete ? 0 : state.onboardingStep;
   const setupLabel = state.onboardingComplete
     ? "View setup"
     : step === 0
@@ -130,20 +153,38 @@ export default function Popup({
     >
       <header className="popup-header">
         <Brand small />
-        <Button variant="ghost" size="compact" onClick={onClose} aria-label="Close popup">
-          Close
-        </Button>
+        <div className="popup-header-actions">
+          {(onOpenSettings || setupHref) &&
+            (onOpenSettings ? (
+              <Button variant="ghost" size="compact" onClick={onOpenSettings}>
+                Settings
+              </Button>
+            ) : (
+              <Button variant="ghost" size="compact" href={setupHref!}>
+                Settings
+              </Button>
+            ))}
+          <Button variant="ghost" size="compact" onClick={onClose} aria-label="Close popup">
+            Close
+          </Button>
+        </div>
       </header>
       <div className="popup-content">
-        {screen === "home" && <Home state={state} onChange={onChange} />}
+        {screen === "home" && <Home state={state} usage={usage} onChange={onChange} />}
         {screen === "finish-setup" && <FinishSetup step={step} />}
-        {screen === "limit-reached" && <LimitReached />}
+        {screen === "limit-reached" && <LimitReached usage={usage} />}
       </div>
       <footer className="popup-footer">
         {screen === "finish-setup" ? (
-          <Button href="#setup" icon="forward">
-            {setupLabel}
-          </Button>
+          setupHref ? (
+            <Button href={setupHref} icon="forward">
+              {setupLabel}
+            </Button>
+          ) : (
+            <Button onClick={onOpenSetup} icon="forward">
+              {setupLabel}
+            </Button>
+          )
         ) : (
           <Button
             href={GEMINI_URL}

@@ -1,13 +1,17 @@
-import { MODES, THEMES, type CoachState, type PatchState } from "../storage";
+import { MODES, THEMES, type CoachSettings } from "../lib/storage";
 import { Choices, ScreenHeading, Toggle } from "../ui";
 
 export default function Preferences({
-  state,
+  settings,
   onChange,
 }: {
-  state: CoachState;
-  onChange: PatchState;
+  settings: CoachSettings;
+  onChange: (settings: CoachSettings) => void;
 }) {
+  function update(patch: Partial<CoachSettings>) {
+    onChange({ ...settings, ...patch });
+  }
+
   return (
     <section className="screen">
       <ScreenHeading title="Make it yours">
@@ -18,8 +22,8 @@ export default function Preferences({
           <Toggle
             label="Auto suggest"
             description="Show hints automatically when you pause typing."
-            checked={state.autoSuggest}
-            onChange={(autoSuggest) => onChange({ autoSuggest })}
+            checked={settings.autoSuggest}
+            onChange={(autoSuggest) => update({ autoSuggest })}
           />
         </div>
         <div className="preference-group">
@@ -27,8 +31,8 @@ export default function Preferences({
             label="Theme"
             description="Choose a look for Prompt Coach, or match your device."
             options={THEMES}
-            value={state.theme}
-            onChange={(theme) => onChange({ theme })}
+            value={settings.theme}
+            onChange={(theme) => update({ theme })}
           />
         </div>
         <div className="preference-group">
@@ -36,8 +40,8 @@ export default function Preferences({
             label="Coaching mode"
             description="Get a rewrite or learn what to improve one hint at a time."
             options={MODES}
-            value={state.mode}
-            onChange={(mode) => onChange({ mode })}
+            value={settings.mode}
+            onChange={(mode) => update({ mode })}
           />
         </div>
       </div>

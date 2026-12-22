@@ -1,13 +1,8 @@
-.tab-page:has(.popup-stage) {
-  display: grid;
-}
-
-.popup-stage {
-  display: grid;
-  min-block-size: 100%;
-  place-items: center;
-  padding: var(--space-06) var(--space-04);
-  background: var(--layer-02);
+html:has(> body > #root > .extension-popup),
+body:has(> #root > .extension-popup) {
+  inline-size: var(--size-popup-width);
+  block-size: var(--size-popup-height);
+  overflow: hidden;
 }
 
 .extension-popup {
@@ -37,6 +32,12 @@
   border-block-end: var(--line) solid var(--border-subtle);
 }
 
+.popup-header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-02);
+}
+
 .popup-content {
   display: flex;
   min-inline-size: 0;
@@ -54,6 +55,15 @@
 
 .popup-intro .page-title {
   font: var(--type-section) var(--font-display);
+}
+
+.popup-status-row {
+  display: flex;
+  inline-size: 100%;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-02) var(--space-04);
 }
 
 .popup-status {
