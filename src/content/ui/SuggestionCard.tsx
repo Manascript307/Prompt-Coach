@@ -16,7 +16,10 @@ export type SuggestionCardProps = {
   hints?: readonly SuggestionHintItem[];
   ideasHeading?: string;
   activeHintLabel?: string | null;
+  selectedHintLabels?: readonly string[];
   onSelectHint?: (label: string | null) => void;
+  onToggleHint?: (label: string) => void;
+  onAddToPrompt?: () => void;
   onInsertHint?: (text: string) => void;
   onClose: () => void;
 };
@@ -35,7 +38,10 @@ export function SuggestionCard({
   hints = [],
   ideasHeading = "Context ideas you could add",
   activeHintLabel = null,
+  selectedHintLabels = [],
   onSelectHint,
+  onToggleHint,
+  onAddToPrompt,
   onInsertHint,
   onClose,
 }: SuggestionCardProps) {
@@ -44,6 +50,15 @@ export function SuggestionCard({
     activeHintLabel !== null
       ? (hints.find((item) => item.label === activeHintLabel) ?? null)
       : null;
+
+  function handleChipClick(label: string) {
+    if (onToggleHint) {
+      onToggleHint(label);
+      return;
+    }
+    const isOpen = activeHint?.label === label;
+    onSelectHint?.(isOpen ? null : label);
+  }
 
   return (
     <div className={`coach-suggestion-card coach-suggestion-${variant}`} role="status">
@@ -69,16 +84,19 @@ export function SuggestionCard({
           <span>{ideasHeading}</span>
           <ul>
             {hints.map((item) => {
-              const isOpen = activeHint?.label === item.label;
+              const isSelected = onToggleHint
+                ? selectedHintLabels.includes(item.label)
+                : activeHint?.label === item.label;
               return (
                 <li key={item.label}>
                   <button
-                    aria-expanded={isOpen}
-                    className={`coach-idea-chip${isOpen ? " is-open" : ""}`}
-                    onClick={() => onSelectHint?.(isOpen ? null : item.label)}
+                    aria-expanded={activeHint?.label === item.label}
+                    aria-pressed={isSelected}
+                    className={`coach-idea-chip${isSelected ? " is-open" : ""}`}
+                    onClick={() => handleChipClick(item.label)}
                     type="button"
                   >
-                    <Icon name={isOpen ? "minus" : "plus"} size={10} />
+                    <Icon name={isSelected ? "minus" : "plus"} size={10} />
                     <span>{item.label}</span>
                   </button>
                 </li>
@@ -109,6 +127,16 @@ export function SuggestionCard({
         </div>
       )}
       <div className="coach-suggestion-actions">
+        {variant !== "good" && onAddToPrompt && (
+          <button
+            className="coach-action coach-action-primary"
+            disabled={selectedHintLabels.length === 0}
+            onClick={onAddToPrompt}
+            type="button"
+          >
+            Add to prompt
+          </button>
+        )}
         <button className="coach-action coach-action-secondary" onClick={onClose} type="button">
           Dismiss
         </button>

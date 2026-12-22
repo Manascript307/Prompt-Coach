@@ -1,10 +1,11 @@
-import { defineConfig, type HtmlTagDescriptor, type Plugin } from 'vite'
+import { build as viteBuild, defineConfig, type HtmlTagDescriptor, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import fs from 'node:fs'
 import path from 'node:path'
 
 import siteConfiguration from './.figma/make/site.json'
+import { getManifestMatches } from './src/content/sites'
 
 
 // Vite config — https://vitejs.dev/config/
@@ -23,19 +24,17 @@ export default defineConfig(({ mode }) => {
           options: path.resolve(__dirname, 'options.html'),
           popup: path.resolve(__dirname, 'popup.html'),
           background: path.resolve(__dirname, 'src/background/index.ts'),
-          content: path.resolve(__dirname, 'src/content/index.ts'),
         },
         output: {
           entryFileNames: (chunkInfo) =>
-            chunkInfo.name === 'background' || chunkInfo.name === 'content'
-              ? '[name].js'
-              : 'assets/[name]-[hash].js',
+            chunkInfo.name === 'background' ? '[name].js' : 'assets/[name]-[hash].js',
         },
       },
     },
     plugins: [
 react(),
       tailwindcss(),
+      extensionContentAndManifestPlugin(emitSourcemaps),
       figmaSiteConfiguration(siteConfiguration),
       figmaPublicDirSync(),
       figmaErrorOverlayReplay(),
@@ -66,6 +65,59 @@ react(),
     },
   }
 })
+
+/**
+ * Builds dist/content.js as a self-contained IIFE (classic MV3 content script)
+ * and populates dist/manifest.json content_scripts.matches from src/content/sites.ts.
+ */
+function extensionContentAndManifestPlugin(emitSourcemaps: boolean): Plugin {
+  return {
+    name: 'prompt-coach-extension-bundle',
+    apply: 'build',
+    async closeBundle() {
+      await viteBuild({
+        configFile: false,
+        logLevel: 'warn',
+        plugins: [react()],
+        define: {
+          'process.env.NODE_ENV': JSON.stringify(emitSourcemaps ? 'development' : 'production'),
+        },
+        build: {
+          outDir: path.resolve(__dirname, 'dist'),
+          emptyOutDir: false,
+          copyPublicDir: false,
+          sourcemap: emitSourcemaps ? 'inline' : false,
+          minify: !emitSourcemaps,
+          lib: {
+            entry: path.resolve(__dirname, 'src/content/index.ts'),
+            name: 'PromptCoachContent',
+            formats: ['iife'],
+            fileName: () => 'content.js',
+          },
+          rollupOptions: {
+            output: {
+              inlineDynamicImports: true,
+            },
+          },
+        },
+      })
+
+      const srcManifestPath = path.resolve(__dirname, 'public/manifest.json')
+      const distManifestPath = path.resolve(__dirname, 'dist/manifest.json')
+      if (fs.existsSync(srcManifestPath)) {
+        const manifest = JSON.parse(fs.readFileSync(srcManifestPath, 'utf8'))
+        manifest.content_scripts = [
+          {
+            matches: getManifestMatches(),
+            js: ['content.js'],
+            run_at: 'document_idle',
+          },
+        ]
+        fs.writeFileSync(distManifestPath, `${JSON.stringify(manifest, null, 2)}\n`)
+      }
+    },
+  }
+}
 
 type FigmaSiteConfiguration = {
   title?: string

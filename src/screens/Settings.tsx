@@ -6,11 +6,13 @@ import { Button, LoadingIndicator } from "../ui";
 import GeminiKey from "./GeminiKey";
 import Preferences from "./Preferences";
 import SelfRating from "./SelfRating";
+import SiteSettings from "./SiteSettings";
 
 export const SETTINGS_SECTIONS = [
   { id: "api-key", label: "Gemini key" },
   { id: "skill-level", label: "Skill level" },
   { id: "preferences", label: "Preferences" },
+  { id: "sites", label: "Sites" },
 ] as const;
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]["id"];
@@ -70,6 +72,9 @@ export default function Settings({
       )}
       {section === "preferences" && (
         <Preferences settings={state.settings} onChange={(settings) => onChange({ settings })} />
+      )}
+      {section === "sites" && (
+        <SiteSettings settings={state.settings} onChange={(settings) => onChange({ settings })} />
       )}
 
       {/* Temporary test block for analyzePrompt; safe to remove later. */}

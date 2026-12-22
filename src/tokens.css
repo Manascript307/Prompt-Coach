@@ -204,6 +204,7 @@
   --coach-line-strong: light-dark(#bbc3c7, #465364);
   --coach-toggle-off: light-dark(#cbd0d2, #4b5563);
   --coach-primary: light-dark(#143958, #93c5fd);
+  --coach-primary-ink: light-dark(#ffffff, #0e1116);
   --coach-primary-soft: light-dark(#eaf3ff, #1b2a3d);
   --coach-primary-line: light-dark(#aac8e6, #3b5978);
   --coach-primary-ring: light-dark(rgb(170 200 230 / 32%), rgb(147 197 253 / 24%));

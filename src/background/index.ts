@@ -1,3 +1,4 @@
+import { getStorage } from "../lib/storage";
 import { analyzePrompt, testKey, type AnalyzePromptInput } from "./gemini";
 
 // Open onboarding in a new browser tab when the extension is first installed.
@@ -18,11 +19,42 @@ chrome?.runtime?.onMessage?.addListener((message, sender, sendResponse) => {
     return false;
   }
 
-  const req = message as { type?: unknown; apiKey?: unknown; payload?: unknown };
+  const req = message as {
+    type?: unknown;
+    apiKey?: unknown;
+    draft?: unknown;
+    site?: unknown;
+    payload?: unknown;
+  };
+
+  if (req.type === "OPEN_OPTIONS") {
+    chrome?.runtime?.openOptionsPage?.();
+    return false;
+  }
 
   if (req.type === "TEST_GEMINI_KEY") {
     const key = typeof req.apiKey === "string" ? req.apiKey : "";
     void testKey(key).then((status) => sendResponse({ status }));
+    return true;
+  }
+
+  if (req.type === "ANALYZE") {
+    if (typeof req.draft !== "string") {
+      sendResponse({ ok: false, error: "invalidResponse" });
+      return false;
+    }
+
+    const draft = req.draft;
+    const site = typeof req.site === "string" ? req.site : undefined;
+
+    void getStorage(["level", "settings"]).then(({ level, settings }) =>
+      analyzePrompt({
+        draft,
+        level,
+        mode: settings.mode,
+        site,
+      }).then((result) => sendResponse(result)),
+    );
     return true;
   }
 
