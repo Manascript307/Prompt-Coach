@@ -25,6 +25,32 @@
     "service_worker": "background.js",
     "type": "module"
   },
+  "commands": {
+    "improve_prompt": {
+      "suggested_key": {
+        "default": "Alt+Shift+P"
+      },
+      "description": "Analyze or improve the current prompt"
+    },
+    "apply_top_hint": {
+      "suggested_key": {
+        "default": "Alt+Shift+H"
+      },
+      "description": "Apply the top hint to the prompt"
+    },
+    "switch_mode": {
+      "suggested_key": {
+        "default": "Alt+Shift+M"
+      },
+      "description": "Switch between Coach and Rewrite mode"
+    },
+    "toggle_card": {
+      "suggested_key": {
+        "default": "Alt+Shift+K"
+      },
+      "description": "Show or hide the Prompt Coach card"
+    }
+  },
   "content_scripts": [],
   "permissions": ["storage"],
   "host_permissions": ["https://generativelanguage.googleapis.com/*"]

@@ -10,10 +10,22 @@ type StorageArea = {
   remove: (keys: string | string[], callback?: () => void) => void;
 };
 
+type ChromeTab = {
+  id?: number;
+  url?: string;
+  active?: boolean;
+};
+
+type ChromeCommand = {
+  name?: string;
+  description?: string;
+  shortcut?: string;
+};
+
 type MessageSender = {
   id?: string;
   url?: string;
-  tab?: unknown;
+  tab?: ChromeTab;
 };
 
 type ChromeApi = {
@@ -21,7 +33,7 @@ type ChromeApi = {
     id?: string;
     lastError?: { message?: string };
     openOptionsPage?: () => void;
-    sendMessage?: (message: unknown, callback: (response: unknown) => void) => void;
+    sendMessage?: (message: unknown, callback?: (response: unknown) => void) => void;
     onInstalled?: {
       addListener: (callback: (details: { reason: string }) => void) => void;
     };
@@ -33,7 +45,28 @@ type ChromeApi = {
           sendResponse: (response: unknown) => void,
         ) => boolean | void,
       ) => void;
+      removeListener?: (
+        callback: (
+          message: unknown,
+          sender: MessageSender,
+          sendResponse: (response: unknown) => void,
+        ) => boolean | void,
+      ) => void;
     };
+  };
+  commands?: {
+    onCommand?: {
+      addListener: (callback: (command: string, tab?: ChromeTab) => void) => void;
+    };
+    getAll?: (callback: (commands: ChromeCommand[]) => void) => void;
+  };
+  tabs?: {
+    query?: (
+      queryInfo: { active?: boolean; currentWindow?: boolean },
+      callback: (tabs: ChromeTab[]) => void,
+    ) => void;
+    sendMessage?: (tabId: number, message: unknown, callback?: (response: unknown) => void) => void;
+    create?: (createProperties: { url: string }, callback?: (tab: ChromeTab) => void) => void;
   };
   storage?: {
     local?: StorageArea;

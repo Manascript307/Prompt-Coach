@@ -6,6 +6,7 @@ import { Button, LoadingIndicator } from "../ui";
 import GeminiKey from "./GeminiKey";
 import Preferences from "./Preferences";
 import SelfRating from "./SelfRating";
+import ShortcutsSettings from "./ShortcutsSettings";
 import SiteSettings from "./SiteSettings";
 
 export const SETTINGS_SECTIONS = [
@@ -13,6 +14,7 @@ export const SETTINGS_SECTIONS = [
   { id: "skill-level", label: "Skill level" },
   { id: "preferences", label: "Preferences" },
   { id: "sites", label: "Sites" },
+  { id: "shortcuts", label: "Shortcuts" },
 ] as const;
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]["id"];
@@ -75,6 +77,12 @@ export default function Settings({
       )}
       {section === "sites" && (
         <SiteSettings settings={state.settings} onChange={(settings) => onChange({ settings })} />
+      )}
+      {section === "shortcuts" && (
+        <ShortcutsSettings
+          shortcuts={state.shortcuts}
+          onChange={(shortcuts) => onChange({ shortcuts })}
+        />
       )}
 
       {/* Temporary test block for analyzePrompt; safe to remove later. */}

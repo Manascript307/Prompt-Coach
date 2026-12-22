@@ -92,7 +92,7 @@ export function SuggestionCard({
                   <button
                     aria-expanded={activeHint?.label === item.label}
                     aria-pressed={isSelected}
-                    className={`coach-idea-chip${isSelected ? " is-open" : ""}`}
+                    className={`coach-idea-chip${isSelected ? " is-open" : ""}${activeHint?.label === item.label ? " is-focused" : ""}`}
                     onClick={() => handleChipClick(item.label)}
                     type="button"
                   >

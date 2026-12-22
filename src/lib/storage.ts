@@ -48,8 +48,16 @@ export type CoachSettings = {
 };
 
 export type Shortcuts = {
-  openCoach: string;
+  nextHint: string;
+  prevHint: string;
+  applyHint: string;
+  applyHint1: string;
+  applyHint2: string;
+  applyHint3: string;
+  dismissCard: string;
 };
+
+export type OnPageShortcutKey = keyof Shortcuts;
 
 export type ProgressEntry = {
   date: string;
@@ -112,7 +120,13 @@ export const defaultSettings: CoachSettings = {
 };
 
 export const defaultShortcuts: Shortcuts = {
-  openCoach: "Alt+Shift+P",
+  nextHint: "ArrowDown",
+  prevHint: "ArrowUp",
+  applyHint: "Enter",
+  applyHint1: "Alt+1",
+  applyHint2: "Alt+2",
+  applyHint3: "Alt+3",
+  dismissCard: "Escape",
 };
 
 export const defaultProgress: ProgressData = {
@@ -170,14 +184,21 @@ function normalizeSettings(raw: unknown): CoachSettings {
   };
 }
 
+function readShortcutValue(raw: unknown, fallback: string): string {
+  return typeof raw === "string" && raw.trim() !== "" ? raw.trim() : fallback;
+}
+
 function normalizeShortcuts(raw: unknown): Shortcuts {
   if (!raw || typeof raw !== "object") return { ...defaultShortcuts };
-  const s = raw as Partial<Shortcuts>;
+  const s = raw as Partial<Record<OnPageShortcutKey, unknown>>;
   return {
-    openCoach:
-      typeof s.openCoach === "string" && s.openCoach.trim() !== ""
-        ? s.openCoach
-        : defaultShortcuts.openCoach,
+    nextHint: readShortcutValue(s.nextHint, defaultShortcuts.nextHint),
+    prevHint: readShortcutValue(s.prevHint, defaultShortcuts.prevHint),
+    applyHint: readShortcutValue(s.applyHint, defaultShortcuts.applyHint),
+    applyHint1: readShortcutValue(s.applyHint1, defaultShortcuts.applyHint1),
+    applyHint2: readShortcutValue(s.applyHint2, defaultShortcuts.applyHint2),
+    applyHint3: readShortcutValue(s.applyHint3, defaultShortcuts.applyHint3),
+    dismissCard: readShortcutValue(s.dismissCard, defaultShortcuts.dismissCard),
   };
 }
 
@@ -369,14 +390,15 @@ export async function clearStorage(): Promise<void> {
 }
 
 // Subscribes to storage updates from other extension tabs or the popup.
-export function onStorageChange(listener: () => void): () => void {
+export function onStorageChange(listener: (changedKeys: StorageKey[]) => void): () => void {
   const chromeOnChanged = typeof chrome !== "undefined" ? chrome.storage?.onChanged : undefined;
 
   if (chromeOnChanged) {
     const handler = (changes: Record<string, unknown>, areaName: string) => {
       if (areaName !== "local") return;
-      if (STORAGE_KEYS.some((key) => key in changes)) {
-        listener();
+      const changedKeys = STORAGE_KEYS.filter((key) => key in changes);
+      if (changedKeys.length > 0) {
+        listener(changedKeys);
       }
     };
     chromeOnChanged.addListener(handler);
@@ -384,8 +406,15 @@ export function onStorageChange(listener: () => void): () => void {
   }
 
   const handleWindowStorage = (event: StorageEvent) => {
-    if (!event.key || event.key.startsWith(LOCAL_PREFIX)) {
-      listener();
+    if (!event.key) {
+      listener([...STORAGE_KEYS]);
+      return;
+    }
+    if (event.key.startsWith(LOCAL_PREFIX)) {
+      const candidate = event.key.slice(LOCAL_PREFIX.length) as StorageKey;
+      if (STORAGE_KEYS.includes(candidate)) {
+        listener([candidate]);
+      }
     }
   };
   window.addEventListener("storage", handleWindowStorage);

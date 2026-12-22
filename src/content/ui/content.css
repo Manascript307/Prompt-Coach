@@ -383,6 +383,12 @@
   background: var(--coach-surface);
 }
 
+.coach-idea-chip.is-focused,
+.coach-idea-chip:focus-visible {
+  outline: 2px solid var(--coach-card-accent);
+  outline-offset: 1px;
+}
+
 .coach-reference-panel {
   margin-top: 7px;
   padding: 8px;

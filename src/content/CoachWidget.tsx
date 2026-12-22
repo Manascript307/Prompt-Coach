@@ -23,6 +23,7 @@ export type CoachWidgetState = {
   errorTitle: string;
   errorSummary: string;
   showTooltip: boolean;
+  tooltipText?: string;
   popoverAlign: "left" | "right";
 };
 
@@ -125,7 +126,7 @@ export function CoachWidget({
     <div className="coach-anchor">
       {state.openPanel === null && state.showTooltip && (
         <div className={alignClass}>
-          <CoachTooltip />
+          <CoachTooltip text={state.tooltipText} />
         </div>
       )}
       {state.openPanel === "menu" && (

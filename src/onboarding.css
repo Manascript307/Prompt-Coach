@@ -976,3 +976,60 @@
     white-space: normal;
   }
 }
+
+.shortcut-sections {
+  display: grid;
+  inline-size: 100%;
+  gap: var(--space-06);
+}
+
+.shortcut-section {
+  display: grid;
+  gap: var(--space-04);
+}
+
+.shortcut-section-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-04);
+}
+
+.shortcut-row {
+  display: grid;
+  gap: var(--space-03);
+}
+
+.shortcut-row-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-04);
+}
+
+.shortcut-row-copy {
+  flex: 1 1 220px;
+  min-inline-size: 0;
+}
+
+.shortcut-row-actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-03);
+}
+
+.shortcut-recorder {
+  display: inline-flex;
+  min-block-size: var(--size-button-small);
+  align-items: center;
+  padding-inline: var(--space-04);
+  border: var(--line-emphasis) solid var(--focus);
+  border-radius: var(--radius-control);
+  background: var(--layer-02);
+  color: var(--text-primary);
+  font: var(--type-caption) var(--font-mono);
+}

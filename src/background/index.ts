@@ -8,6 +8,24 @@ chrome?.runtime?.onInstalled?.addListener((details) => {
   }
 });
 
+// Forward browser-wide keyboard commands to the active tab's content script.
+chrome?.commands?.onCommand?.addListener((command, tab) => {
+  if (typeof tab?.id === "number") {
+    chrome?.tabs?.sendMessage?.(tab.id, { type: "COMMAND", command }, () => {
+      void chrome?.runtime?.lastError;
+    });
+    return;
+  }
+
+  chrome?.tabs?.query?.({ active: true, currentWindow: true }, (tabs) => {
+    const activeTabId = tabs[0]?.id;
+    if (typeof activeTabId !== "number") return;
+    chrome?.tabs?.sendMessage?.(activeTabId, { type: "COMMAND", command }, () => {
+      void chrome?.runtime?.lastError;
+    });
+  });
+});
+
 // Handle messages from the options page and content scripts without exposing the API key.
 chrome?.runtime?.onMessage?.addListener((message, sender, sendResponse) => {
   const runtimeId = chrome?.runtime?.id;
@@ -52,6 +70,7 @@ chrome?.runtime?.onMessage?.addListener((message, sender, sendResponse) => {
         draft,
         level,
         mode: settings.mode,
+        hintAmount: settings.hintAmount,
         site,
       }).then((result) => sendResponse(result)),
     );
