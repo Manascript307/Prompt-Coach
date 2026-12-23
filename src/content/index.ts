@@ -164,7 +164,7 @@ function mountContentCoach(site: SupportedSite) {
         onAddToPrompt: handleAddToPrompt,
         onButtonClick: handleButtonClick,
         onButtonContextMenu: handleButtonContextMenu,
-        onClosePanel: () => updateWidget({ openPanel: null }),
+        onClosePanel: () => closeOpenPanel({ restoreFocus: true }),
         onInsertHint: handleInsertSingle,
         onOpenSettings: handleOpenSettings,
         onToggleAutoSuggest: handleToggleAutoSuggest,
@@ -292,12 +292,13 @@ function mountContentCoach(site: SupportedSite) {
 
   function handleButtonClick() {
     if (widgetState.openPanel !== null) {
-      updateWidget({ openPanel: null });
+      closeOpenPanel();
       return;
     }
 
     if (!isSiteActive()) {
-      updateWidget({ openPanel: "menu" });
+      clearTooltipTimer();
+      updateWidget({ openPanel: "menu", showTooltip: false, tooltipText: undefined });
       return;
     }
 
@@ -306,23 +307,42 @@ function mountContentCoach(site: SupportedSite) {
       widgetState.phase === "good" ||
       widgetState.phase === "error"
     ) {
-      updateWidget({ openPanel: "card", showTooltip: false });
+      clearTooltipTimer();
+      updateWidget({
+        openPanel: "card",
+        selectedHintLabels: [],
+        activeHintLabel: null,
+        showTooltip: false,
+        tooltipText: undefined,
+      });
       return;
     }
 
     if (widgetState.suggestOnClick && currentInput) {
       const draft = readPromptDraft(currentInput);
       if (countWords(draft) >= MIN_DRAFT_WORDS) {
-        void runAnalyze(draft);
+        void runAnalyze(draft, { openResult: true });
         return;
       }
     }
 
-    updateWidget({ openPanel: "menu", showTooltip: false });
+    clearTooltipTimer();
+    updateWidget({ openPanel: "menu", showTooltip: false, tooltipText: undefined });
   }
 
   function handleButtonContextMenu() {
-    updateWidget({ openPanel: widgetState.openPanel === "menu" ? null : "menu" });
+    if (widgetState.openPanel === "menu") {
+      closeOpenPanel();
+      return;
+    }
+    clearTooltipTimer();
+    updateWidget({
+      openPanel: "menu",
+      selectedHintLabels: [],
+      activeHintLabel: null,
+      showTooltip: false,
+      tooltipText: undefined,
+    });
   }
 
   function handleToggleSuggestOnClick(next: boolean) {
@@ -342,6 +362,7 @@ function mountContentCoach(site: SupportedSite) {
   }
 
   function handleOpenSettings() {
+    closeOpenPanel({ restoreFocus: true });
     try {
       chrome?.runtime?.sendMessage?.({ type: "OPEN_OPTIONS" }, () => {
         void chrome?.runtime?.lastError;
@@ -356,7 +377,11 @@ function mountContentCoach(site: SupportedSite) {
     const nextSelected = exists
       ? widgetState.selectedHintLabels.filter((item) => item !== label)
       : [...widgetState.selectedHintLabels, label];
-    const nextActive = exists ? (nextSelected[nextSelected.length - 1] ?? null) : label;
+    const nextActive = exists
+      ? widgetState.activeHintLabel === label
+        ? (nextSelected[nextSelected.length - 1] ?? null)
+        : widgetState.activeHintLabel
+      : label;
 
     updateWidget({
       selectedHintLabels: nextSelected,
@@ -371,25 +396,66 @@ function mountContentCoach(site: SupportedSite) {
     }
   }
 
-  function dismissOpenPanel() {
-    focusPromptIfInsideWidget();
-    updateWidget({ openPanel: null });
-  }
-
-  function applyHintItem(item: SuggestionHintItem | undefined): boolean {
-    if (!currentInput || !item) return false;
-    const text = item.insert && item.insert.trim() ? item.insert.trim() : item.hint.trim();
-    if (!text) return false;
-    insertTextIntoPromptBox(currentInput, text);
-    lastAnalyzedDraft = "";
-    lastRawHints = [];
+  function closeOpenPanel(options?: { restoreFocus?: boolean }) {
+    clearTooltipTimer();
+    if (options?.restoreFocus) {
+      focusPromptIfInsideWidget();
+    }
+    if (
+      widgetState.openPanel === null &&
+      widgetState.selectedHintLabels.length === 0 &&
+      widgetState.activeHintLabel === null &&
+      !widgetState.showTooltip
+    ) {
+      return;
+    }
     updateWidget({
       openPanel: null,
       selectedHintLabels: [],
       activeHintLabel: null,
+      showTooltip: false,
+      tooltipText: undefined,
     });
-    currentInput.focus();
+  }
+
+  function dismissOpenPanel() {
+    closeOpenPanel({ restoreFocus: true });
+  }
+
+  function completeHintInsertion(rawText: string): boolean {
+    const trimmed = rawText.trim();
+    const targetInput =
+      currentInput && currentInput.isConnected ? currentInput : findPromptInput(site);
+    if (!targetInput || !trimmed) {
+      closeOpenPanel();
+      return false;
+    }
+
+    currentInput = targetInput;
+    insertTextIntoPromptBox(targetInput, trimmed);
+    requestSeq++;
+    lastAnalyzedDraft = "";
+    lastRawHints = [];
+    clearTooltipTimer();
+    updateWidget({
+      phase: "idle",
+      hints: [],
+      openPanel: null,
+      selectedHintLabels: [],
+      activeHintLabel: null,
+      errorTitle: "",
+      errorSummary: "",
+      showTooltip: false,
+      tooltipText: undefined,
+    });
+    targetInput.focus();
     return true;
+  }
+
+  function applyHintItem(item: SuggestionHintItem | undefined): boolean {
+    if (!item) return false;
+    const text = item.insert && item.insert.trim() ? item.insert.trim() : item.hint.trim();
+    return completeHintInsertion(text);
   }
 
   function moveHintFocus(direction: 1 | -1) {
@@ -423,7 +489,6 @@ function mountContentCoach(site: SupportedSite) {
   }
 
   function handleAddToPrompt() {
-    if (!currentInput) return;
     const chosen = widgetState.hints.filter((item) =>
       widgetState.selectedHintLabels.includes(item.label),
     );
@@ -432,29 +497,11 @@ function mountContentCoach(site: SupportedSite) {
       .filter(Boolean)
       .join("\n");
 
-    if (!text) return;
-    insertTextIntoPromptBox(currentInput, text);
-    lastAnalyzedDraft = "";
-    lastRawHints = [];
-    updateWidget({
-      openPanel: null,
-      selectedHintLabels: [],
-      activeHintLabel: null,
-    });
-    currentInput.focus();
+    completeHintInsertion(text);
   }
 
   function handleInsertSingle(text: string) {
-    if (!currentInput) return;
-    insertTextIntoPromptBox(currentInput, text);
-    lastAnalyzedDraft = "";
-    lastRawHints = [];
-    updateWidget({
-      openPanel: null,
-      selectedHintLabels: [],
-      activeHintLabel: null,
-    });
-    currentInput.focus();
+    completeHintInsertion(text);
   }
 
   function detachInputListeners() {
@@ -498,12 +545,27 @@ function mountContentCoach(site: SupportedSite) {
   }
 
   function cleanupHost() {
+    requestSeq++;
+    lastAnalyzedDraft = "";
+    lastRawHints = [];
     clearDebounce();
     clearTooltipTimer();
     detachScopeObserver();
     detachInputListeners();
     currentSendButton = null;
     currentPlacementAnchor = null;
+    widgetState = {
+      ...widgetState,
+      phase: "idle",
+      openPanel: null,
+      hints: [],
+      selectedHintLabels: [],
+      activeHintLabel: null,
+      errorTitle: "",
+      errorSummary: "",
+      showTooltip: false,
+      tooltipText: undefined,
+    };
     if (reactRoot) {
       reactRoot.unmount();
       reactRoot = null;
@@ -605,6 +667,14 @@ function mountContentCoach(site: SupportedSite) {
     mount.className = "coach-root";
     shadow.append(style, mount);
 
+    // Keep widget pointer/click/keyboard events inside the Shadow DOM so host forms do not hijack them.
+    const stopShadowEventEscape = (event: Event) => {
+      event.stopPropagation();
+    };
+    for (const type of ["pointerdown", "mousedown", "click", "keydown"] as const) {
+      shadow.addEventListener(type, stopShadowEventEscape);
+    }
+
     return { host, mount };
   }
 
@@ -657,20 +727,47 @@ function mountContentCoach(site: SupportedSite) {
       return;
     }
 
+    // Clear an active card if the chat box was emptied programmatically (e.g., send or New Chat).
+    const clearedWhileActive =
+      isSiteActive() &&
+      (widgetState.phase !== "idle" || widgetState.openPanel === "card") &&
+      countWords(readPromptDraft(nextInput)) < MIN_DRAFT_WORDS;
+
+    if (clearedWhileActive) {
+      requestSeq++;
+      lastAnalyzedDraft = "";
+      lastRawHints = [];
+      widgetState = {
+        ...widgetState,
+        phase: "idle",
+        hints: [],
+        openPanel: widgetState.openPanel === "card" ? null : widgetState.openPanel,
+        selectedHintLabels: [],
+        activeHintLabel: null,
+        errorTitle: "",
+        errorSummary: "",
+      };
+    }
+
     const nextCompact = computeCompact(nextSend, widgetState.phase, widgetState.hints.length);
-    if (
+    const placementChanged =
       nextSend !== currentSendButton ||
       nextAnchor !== currentPlacementAnchor ||
       nextCompact !== widgetState.compact ||
-      !currentHost?.isConnected
-    ) {
+      !currentHost?.isConnected;
+
+    if (placementChanged || clearedWhileActive) {
       currentSendButton = nextSend;
       currentPlacementAnchor = nextAnchor;
       if (currentHost) {
-        positionHost(currentHost, nextInput, nextSend, nextEmptyPlacement);
+        if (placementChanged) {
+          positionHost(currentHost, nextInput, nextSend, nextEmptyPlacement);
+        }
         removeDuplicateHosts(currentHost);
         renderWidget();
       }
+    } else if (currentHost) {
+      removeDuplicateHosts(currentHost);
     }
   }
 
@@ -746,10 +843,27 @@ function mountContentCoach(site: SupportedSite) {
     }
   }
 
+  function handleWindowPointerDown(event: PointerEvent) {
+    if (widgetState.openPanel === null || !currentHost) return;
+    if (event.composedPath().includes(currentHost)) return;
+    closeOpenPanel();
+  }
+
   function handleWindowKeyDown(event: KeyboardEvent) {
-    if (event.isComposing || widgetState.openPanel !== "card") return;
+    if (event.isComposing || widgetState.openPanel === null) return;
 
     const target = event.target as Node | null;
+    if (widgetState.openPanel === "menu") {
+      const insideMenu = Boolean(
+        currentHost && (event.composedPath().includes(currentHost) || currentHost.contains(target)),
+      );
+      if (insideMenu && matchesShortcut(event, shortcuts.dismissCard)) {
+        event.preventDefault();
+        event.stopPropagation();
+        dismissOpenPanel();
+      }
+      return;
+    }
     const insideOtherEditable =
       target instanceof HTMLElement &&
       currentInput &&
@@ -900,6 +1014,7 @@ function mountContentCoach(site: SupportedSite) {
     observer.observe(document.body, { childList: true, subtree: true });
   }
 
+  window.addEventListener("pointerdown", handleWindowPointerDown, true);
   window.addEventListener("keydown", handleWindowKeyDown, true);
   window.addEventListener("popstate", scheduleSync);
   window.addEventListener("hashchange", scheduleSync);

@@ -83,12 +83,12 @@ export function SuggestionCard({
         <div className="coach-context-ideas">
           <span>{ideasHeading}</span>
           <ul>
-            {hints.map((item) => {
+            {hints.map((item, index) => {
               const isSelected = onToggleHint
                 ? selectedHintLabels.includes(item.label)
                 : activeHint?.label === item.label;
               return (
-                <li key={item.label}>
+                <li key={`${item.label}-${index}`}>
                   <button
                     aria-expanded={activeHint?.label === item.label}
                     aria-pressed={isSelected}
@@ -108,7 +108,7 @@ export function SuggestionCard({
               <strong>{activeHint.label}</strong>
               <p className="coach-reference-hint">{activeHint.hint}</p>
               <p className="coach-reference-why">{activeHint.why}</p>
-              {activeHint.insert && (
+              {activeHint.insert?.trim() && (
                 <div className="coach-reference-insert">
                   <span className="coach-reference-snippet">{activeHint.insert}</span>
                   {onInsertHint && (
