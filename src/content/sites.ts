@@ -7,6 +7,8 @@ export type SupportedSite = {
   matches: readonly string[];
   inputSelectors?: readonly string[];
   sendSelectors?: readonly string[];
+  actionSelectors?: readonly string[];
+  actionRowSelectors?: readonly string[];
 };
 
 // Add a new supported AI chat site on one line here; manifest matches and Settings switches read from this list.
@@ -18,6 +20,13 @@ export const SUPPORTED_SITES: readonly SupportedSite[] = [
     matches: ["https://chatgpt.com/*"],
     inputSelectors: ["#prompt-textarea", 'textarea[name="prompt-textarea"]'],
     sendSelectors: ['button[data-testid="send-button"]', 'button[aria-label*="Send" i]'],
+    actionSelectors: [
+      'button[data-testid="composer-speech-button"]',
+      'button[aria-label*="Dictate" i]',
+      'button[aria-label*="Start voice" i]',
+      'button[aria-label*="Voice" i]',
+    ],
+    actionRowSelectors: ['[data-testid="composer-footer-actions"]'],
   },
   { id: "claude", name: "Claude", domainLabel: "claude.ai", matches: ["https://claude.ai/*"] },
   {
@@ -25,6 +34,22 @@ export const SUPPORTED_SITES: readonly SupportedSite[] = [
     name: "Gemini",
     domainLabel: "gemini.google.com",
     matches: ["https://gemini.google.com/*"],
+    inputSelectors: [
+      'input-area-v2 rich-textarea [contenteditable="true"]',
+      'rich-textarea [contenteditable="true"]',
+    ],
+    sendSelectors: ['button[aria-label*="Send" i]', "button.send-button"],
+    actionSelectors: [
+      'button[aria-label*="Use microphone" i]',
+      'button[aria-label*="microphone" i]',
+      'button[aria-label*="Voice" i]',
+      ".mic-button-container button",
+    ],
+    actionRowSelectors: [
+      ".trailing-actions-wrapper",
+      ".input-buttons-wrapper-bottom",
+      ".actions-container",
+    ],
   },
   {
     id: "aistudio",

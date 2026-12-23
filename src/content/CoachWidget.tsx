@@ -14,6 +14,7 @@ export type OpenPanel = "menu" | "card" | null;
 export type CoachWidgetState = {
   phase: CoachPhase;
   enabled: boolean;
+  compact: boolean;
   autoSuggest: boolean;
   suggestOnClick: boolean;
   openPanel: OpenPanel;
@@ -158,6 +159,7 @@ export function CoachWidget({
       )}
       <CoachButton
         autoSuggest={state.autoSuggest}
+        compact={state.compact}
         count={count}
         expanded={state.openPanel !== null}
         indicator={indicator}

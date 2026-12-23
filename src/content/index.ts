@@ -13,7 +13,15 @@ import {
   type Shortcuts,
 } from "../lib/storage";
 import { CoachWidget, type CoachWidgetState } from "./CoachWidget";
-import { findPromptInput, findSendButton, insertTextIntoPromptBox, readPromptDraft } from "./dom";
+import {
+  findComposerScope,
+  findEmptyActionPlacement,
+  findPromptInput,
+  findSendButton,
+  insertTextIntoPromptBox,
+  readPromptDraft,
+  type EmptyActionPlacement,
+} from "./dom";
 import { findSiteForUrl, isSiteEnabled, type SupportedSite } from "./sites";
 import { contentCss, type SuggestionHintItem } from "./ui";
 
@@ -105,8 +113,10 @@ function mountContentCoach(site: SupportedSite) {
 
   let currentInput: HTMLElement | null = null;
   let currentSendButton: HTMLElement | null = null;
+  let currentPlacementAnchor: HTMLElement | null = null;
   let currentHost: HTMLElement | null = null;
   let reactRoot: Root | null = null;
+  let scopeObserver: MutationObserver | null = null;
   let debounceTimer: number | undefined;
   let syncTimer: number | undefined;
   let tooltipTimer: number | undefined;
@@ -120,6 +130,7 @@ function mountContentCoach(site: SupportedSite) {
   let widgetState: CoachWidgetState = {
     phase: "idle",
     enabled: false,
+    compact: false,
     autoSuggest: settings.autoSuggest,
     suggestOnClick: false,
     openPanel: null,
@@ -133,9 +144,21 @@ function mountContentCoach(site: SupportedSite) {
     popoverAlign: "right",
   };
 
+  function computeCompact(
+    sendButton: HTMLElement | null,
+    phase: CoachWidgetState["phase"],
+    hintsCount: number,
+  ): boolean {
+    return !sendButton && phase === "idle" && hintsCount === 0;
+  }
+
   function renderWidget() {
     if (!reactRoot || !currentHost) return;
     currentHost.dataset.theme = settings.theme;
+    const compact = computeCompact(currentSendButton, widgetState.phase, widgetState.hints.length);
+    if (widgetState.compact !== compact) {
+      widgetState = { ...widgetState, compact };
+    }
     reactRoot.render(
       createElement(CoachWidget, {
         onAddToPrompt: handleAddToPrompt,
@@ -235,6 +258,7 @@ function mountContentCoach(site: SupportedSite) {
 
   function handleInputActivity() {
     clearDebounce();
+    scheduleSync();
     // Never read the prompt box or any field when auto suggest or site coaching is off.
     if (!isAutoListeningAllowed() || !currentInput) return;
 
@@ -439,11 +463,47 @@ function mountContentCoach(site: SupportedSite) {
     currentInput = null;
   }
 
+  function detachScopeObserver() {
+    if (scopeObserver) {
+      scopeObserver.disconnect();
+      scopeObserver = null;
+    }
+  }
+
+  function attachScopeObserver(input: HTMLElement) {
+    detachScopeObserver();
+    const scope = findComposerScope(input);
+    scopeObserver = new MutationObserver((mutations) => {
+      const hasExternalMutation = mutations.some(
+        (mutation) => !currentHost || !currentHost.contains(mutation.target),
+      );
+      if (hasExternalMutation) {
+        scheduleSync();
+      }
+    });
+    scopeObserver.observe(scope, {
+      attributes: true,
+      attributeFilter: ["hidden", "style", "class", "aria-hidden", "disabled"],
+      childList: true,
+      subtree: true,
+    });
+  }
+
+  function removeDuplicateHosts(keep: HTMLElement | null) {
+    for (const stale of document.querySelectorAll("[data-prompt-coach-host]")) {
+      if (stale !== keep) {
+        stale.remove();
+      }
+    }
+  }
+
   function cleanupHost() {
     clearDebounce();
     clearTooltipTimer();
+    detachScopeObserver();
     detachInputListeners();
     currentSendButton = null;
+    currentPlacementAnchor = null;
     if (reactRoot) {
       reactRoot.unmount();
       reactRoot = null;
@@ -453,37 +513,71 @@ function mountContentCoach(site: SupportedSite) {
       currentHost = null;
     }
     // Remove any orphaned hosts left over from SPA transitions or extension reloads.
-    for (const stale of document.querySelectorAll("[data-prompt-coach-host]")) {
-      stale.remove();
-    }
+    removeDuplicateHosts(null);
   }
 
-  function positionHost(host: HTMLElement, input: HTMLElement, sendButton: HTMLElement | null) {
+  function applyFlowHostStyles(host: HTMLElement) {
+    host.style.position = "relative";
+    host.style.top = "";
+    host.style.bottom = "";
+    host.style.right = "";
+    host.style.transform = "";
+    host.style.display = "inline-flex";
+    host.style.alignItems = "center";
+    host.style.justifyContent = "center";
+    host.style.alignSelf = "center";
+    host.style.verticalAlign = "middle";
+    host.style.lineHeight = "1";
+    host.style.flex = "none";
+    host.style.marginInlineEnd = "6px";
+    host.style.zIndex = "2147483640";
+  }
+
+  function positionHost(
+    host: HTMLElement,
+    input: HTMLElement,
+    sendButton: HTMLElement | null,
+    emptyPlacement: EmptyActionPlacement | null,
+  ) {
     if (sendButton?.parentElement) {
-      host.style.position = "relative";
-      host.style.bottom = "";
-      host.style.right = "";
-      host.style.display = "inline-flex";
-      host.style.alignItems = "center";
-      host.style.flex = "none";
-      host.style.marginInlineEnd = "6px";
-      host.style.zIndex = "2147483640";
+      applyFlowHostStyles(host);
       if (
         host.parentElement !== sendButton.parentElement ||
         host.nextElementSibling !== sendButton
       ) {
         sendButton.parentElement.insertBefore(host, sendButton);
       }
+    } else if (emptyPlacement) {
+      applyFlowHostStyles(host);
+      const { container, before } = emptyPlacement;
+      const validBefore = before && before.parentElement === container ? before : null;
+      host.style.marginInlineEnd = validBefore !== null ? "6px" : "0";
+      if (
+        host.parentElement !== container ||
+        (validBefore !== null
+          ? host.nextElementSibling !== validBefore
+          : container.lastElementChild !== host)
+      ) {
+        container.insertBefore(host, validBefore);
+      }
     } else {
       const container = input.parentElement ?? document.body;
       if (window.getComputedStyle(container).position === "static") {
         container.style.position = "relative";
       }
+      const singleLine = container.getBoundingClientRect().height <= 72;
       host.style.position = "absolute";
-      host.style.bottom = "8px";
+      host.style.top = singleLine ? "50%" : "";
+      host.style.bottom = singleLine ? "" : "8px";
+      host.style.transform = singleLine ? "translateY(-50%)" : "";
       host.style.right = "8px";
       host.style.display = "inline-flex";
       host.style.alignItems = "center";
+      host.style.justifyContent = "";
+      host.style.alignSelf = "";
+      host.style.verticalAlign = "";
+      host.style.lineHeight = "1";
+      host.style.flex = "none";
       host.style.marginInlineEnd = "0";
       host.style.zIndex = "2147483640";
       if (host.parentElement !== container) {
@@ -517,6 +611,10 @@ function mountContentCoach(site: SupportedSite) {
   function attachOrSync() {
     const nextInput = findPromptInput(site);
     const nextSend = nextInput ? findSendButton(nextInput, site) : null;
+    const nextEmptyPlacement =
+      nextInput && !nextSend ? findEmptyActionPlacement(nextInput, site) : null;
+    const nextAnchor =
+      nextSend ?? nextEmptyPlacement?.before ?? nextEmptyPlacement?.container ?? null;
 
     if (!nextInput) {
       if (currentHost || currentInput) {
@@ -529,6 +627,7 @@ function mountContentCoach(site: SupportedSite) {
       cleanupHost();
       currentInput = nextInput;
       currentSendButton = nextSend;
+      currentPlacementAnchor = nextAnchor;
       lastAnalyzedDraft = "";
 
       const { host, mount } = createShadowHost();
@@ -536,12 +635,15 @@ function mountContentCoach(site: SupportedSite) {
       reactRoot = createRoot(mount);
 
       nextInput.addEventListener("input", handleInputActivity);
-      positionHost(host, nextInput, nextSend);
+      attachScopeObserver(nextInput);
+      positionHost(host, nextInput, nextSend, nextEmptyPlacement);
+      removeDuplicateHosts(host);
 
       widgetState = {
         ...widgetState,
         phase: "idle",
         enabled: isSiteActive(),
+        compact: computeCompact(nextSend, "idle", 0),
         autoSuggest: settings.autoSuggest,
         openPanel: null,
         hints: [],
@@ -555,10 +657,18 @@ function mountContentCoach(site: SupportedSite) {
       return;
     }
 
-    if (nextSend !== currentSendButton || !currentHost?.isConnected) {
+    const nextCompact = computeCompact(nextSend, widgetState.phase, widgetState.hints.length);
+    if (
+      nextSend !== currentSendButton ||
+      nextAnchor !== currentPlacementAnchor ||
+      nextCompact !== widgetState.compact ||
+      !currentHost?.isConnected
+    ) {
       currentSendButton = nextSend;
+      currentPlacementAnchor = nextAnchor;
       if (currentHost) {
-        positionHost(currentHost, nextInput, nextSend);
+        positionHost(currentHost, nextInput, nextSend, nextEmptyPlacement);
+        removeDuplicateHosts(currentHost);
         renderWidget();
       }
     }

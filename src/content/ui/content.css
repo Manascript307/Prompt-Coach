@@ -9,6 +9,12 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
+.coach-root {
+  display: inline-flex;
+  align-items: center;
+  line-height: 1;
+}
+
 :host *,
 :host *::before,
 :host *::after,

@@ -4,7 +4,7 @@ const MIN_INPUT_WIDTH = 120;
 const MIN_INPUT_HEIGHT = 24;
 
 function isElementVisible(el: HTMLElement): boolean {
-  if (!el.isConnected) return false;
+  if (!el.isConnected || el.hidden) return false;
   if (el.closest('[aria-hidden="true"]')) return false;
 
   const style = window.getComputedStyle(el);
@@ -12,8 +12,15 @@ function isElementVisible(el: HTMLElement): boolean {
     return false;
   }
 
+  let ancestor: HTMLElement | null = el.parentElement;
+  for (let depth = 0; depth < 3 && ancestor; depth++) {
+    if (ancestor.hidden) return false;
+    if (window.getComputedStyle(ancestor).opacity === "0") return false;
+    ancestor = ancestor.parentElement;
+  }
+
   const rect = el.getBoundingClientRect();
-  return rect.width > 0 && rect.height > 0;
+  return rect.width >= 8 && rect.height >= 8;
 }
 
 function isEditablePromptBox(el: Element): el is HTMLElement {
@@ -69,14 +76,14 @@ export function findPromptInput(site: SupportedSite | null): HTMLElement | null 
   return best;
 }
 
-function findComposerScope(input: HTMLElement): HTMLElement {
-  const form = input.closest("form");
+export function findComposerScope(input: HTMLElement): HTMLElement {
+  const form = input.closest("form, input-area-v2");
   if (form instanceof HTMLElement) return form;
 
   let current: HTMLElement | null = input.parentElement;
   let best: HTMLElement = input.parentElement ?? input;
 
-  for (let depth = 0; depth < 4 && current && current !== document.body; depth++) {
+  for (let depth = 0; depth < 6 && current && current !== document.body; depth++) {
     const rect = current.getBoundingClientRect();
     if (rect.height > window.innerHeight * 0.55) break;
     best = current;
@@ -113,6 +120,123 @@ export function findSendButton(input: HTMLElement, site: SupportedSite | null): 
   for (const selector of genericSelectors) {
     const match = scope.querySelector(selector);
     if (match && isUsableSendButton(match, input)) return match;
+  }
+
+  return null;
+}
+
+export type EmptyActionPlacement = {
+  container: HTMLElement;
+  before: HTMLElement | null;
+};
+
+function isHorizontalFlexContainer(el: HTMLElement): boolean {
+  const style = window.getComputedStyle(el);
+  if (style.display !== "flex" && style.display !== "inline-flex") return false;
+  return !style.flexDirection.startsWith("column");
+}
+
+function isFixedSingleSlot(el: HTMLElement): boolean {
+  const style = window.getComputedStyle(el);
+  const maxWidth = Number.parseFloat(style.maxWidth);
+  if (Number.isFinite(maxWidth) && maxWidth <= 48) return true;
+  return el.getBoundingClientRect().width <= 44 && style.overflow === "hidden";
+}
+
+function resolveActionRowPlacement(
+  actionButton: HTMLElement,
+  scope: HTMLElement,
+  input: HTMLElement,
+  site: SupportedSite | null,
+): EmptyActionPlacement | null {
+  let child: HTMLElement = actionButton;
+  let parent: HTMLElement | null = actionButton.parentElement;
+  let best: EmptyActionPlacement | null = null;
+
+  for (
+    let depth = 0;
+    depth < 4 &&
+    parent &&
+    parent !== document.body &&
+    scope.contains(parent) &&
+    !parent.contains(input);
+    depth++
+  ) {
+    if (isHorizontalFlexContainer(parent) && !isFixedSingleSlot(parent)) {
+      best = { container: parent, before: child };
+      if (site?.actionRowSelectors?.some((selector) => parent!.matches(selector))) {
+        return best;
+      }
+    }
+    child = parent;
+    parent = parent.parentElement;
+  }
+
+  if (best) return best;
+
+  const fallbackParent = actionButton.parentElement;
+  if (fallbackParent && scope.contains(fallbackParent)) {
+    if (isHorizontalFlexContainer(fallbackParent) && !isFixedSingleSlot(fallbackParent)) {
+      return { container: fallbackParent, before: actionButton };
+    }
+    const grandParent = fallbackParent.parentElement;
+    if (
+      grandParent &&
+      scope.contains(grandParent) &&
+      isHorizontalFlexContainer(grandParent) &&
+      !isFixedSingleSlot(grandParent)
+    ) {
+      return { container: grandParent, before: fallbackParent };
+    }
+  }
+
+  return null;
+}
+
+// Finds the composer's horizontal action row when the send button is absent (empty state).
+export function findEmptyActionPlacement(
+  input: HTMLElement,
+  site: SupportedSite | null,
+): EmptyActionPlacement | null {
+  const scope = findComposerScope(input);
+  const genericActionSelectors = [
+    'button[data-testid*="speech" i]',
+    'button[data-testid*="voice" i]',
+    'button[aria-label*="microphone" i]',
+    'button[aria-label*="dictate" i]',
+    'button[aria-label*="voice" i]',
+  ];
+
+  const candidateSelectors = [...(site?.actionSelectors ?? []), ...genericActionSelectors];
+  for (const selector of candidateSelectors) {
+    const matches = scope.querySelectorAll(selector);
+    for (const match of matches) {
+      if (isUsableSendButton(match, input)) {
+        const placement = resolveActionRowPlacement(match, scope, input, site);
+        if (placement) return placement;
+      }
+    }
+  }
+
+  const rowSelectors = [
+    ...(site?.actionRowSelectors ?? []),
+    '[class*="trailing" i]',
+    '[class*="actions" i]',
+    '[class*="toolbar" i]',
+  ];
+  for (const selector of rowSelectors) {
+    const candidates = scope.querySelectorAll(selector);
+    for (const row of candidates) {
+      if (!(row instanceof HTMLElement)) continue;
+      if (row.contains(input) || !isElementVisible(row)) continue;
+      if (!isHorizontalFlexContainer(row) || isFixedSingleSlot(row)) continue;
+      const hasButton = Array.from(row.querySelectorAll("button")).some((btn) =>
+        isUsableSendButton(btn, input),
+      );
+      if (hasButton) {
+        return { container: row, before: null };
+      }
+    }
   }
 
   return null;
